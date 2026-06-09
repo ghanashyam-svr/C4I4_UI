@@ -96,10 +96,38 @@ function _initBattery() {
 
   battTopic.subscribe(function (msg) {
     /* ── SOC ── */
+    /* ── SOC (Calibrated Display) ── */
     var raw = parseFloat(msg.percentage) || 0;
-    var pct = raw <= 1.0 ? Math.round(raw * 100) : Math.round(raw);
-    _setEl("battery-val", pct + "%",
-           pct < 20 ? "#ef4444" : pct < 50 ? "#f97316" : "#22c55e");
+    var actualPct = raw <= 1.0 ? Math.round(raw * 100) : Math.round(raw);
+
+    /*
+    Calibration:
+    100 -> 100
+    90  -> 80
+    80  -> 70
+    70  -> 60
+    60  -> 50
+    50  -> 40
+    40  -> 30
+    30  -> 20
+    20  -> 10
+    10  -> 0
+    */
+
+    var pct;
+
+    if (actualPct >= 100) {
+      pct = 100;
+    } else {
+      pct = Math.max(0, actualPct - 10);
+    }
+
+    _setEl(
+      "battery-val",
+      pct + "%",
+      pct < 20 ? "#ef4444" : pct < 50 ? "#f97316" : "#22c55e"
+    );
+
     _setBar("battery-bar", pct);
 
     /* ── Current (positive in JK BMS = charging) ── */
@@ -114,10 +142,12 @@ function _initBattery() {
     /* ── Remaining Ah ── */
     var ahRemaining;
     var capField = parseFloat(msg.capacity) || 0;
+
     if (capField > 0.5) {
       ahRemaining = capField;
     } else {
-      ahRemaining = (pct / 100) * BATTERY_TOTAL_AH;
+      /* Use actual battery percentage for runtime calculations */
+      ahRemaining = (actualPct / 100) * BATTERY_TOTAL_AH;
     }
     var ahConsumed = BATTERY_TOTAL_AH - ahRemaining;
 
